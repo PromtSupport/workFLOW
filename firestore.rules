@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Account Validation ---
+    function isValidAccount(data) {
+      return data.keys().hasAll(['title', 'login', 'password', 'createdAt']) &&
+             data.keys().size() <= 6 &&
+             data.title is string && data.title.size() <= 100 &&
+             data.login is string && data.login.size() <= 100 &&
+             data.password is string && data.password.size() <= 200 &&
+             (data.get('serviceUrl', '') == '' || (data.serviceUrl is string && data.serviceUrl.size() <= 500)) &&
+             (data.get('notes', '') == '' || (data.notes is string && data.notes.size() <= 1000)) &&
+             data.createdAt == request.time;
+    }
+
+    match /accounts/{accountId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidAccount(incoming());
+      allow update: if isSignedIn() && isValidAccount(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'login', 'password', 'serviceUrl', 'notes'])
+      );
+      allow delete: if isSignedIn();
+    }
+
+    // --- Task Validation ---
+    function isValidTask(data) {
+      return data.keys().hasAll(['title', 'status', 'importance', 'createdAt', 'creatorId']) &&
+             data.keys().size() <= 8 &&
+             data.title is string && data.title.size() <= 200 &&
+             (data.get('description', '') == '' || (data.description is string && data.description.size() <= 2000)) &&
+             data.status in ['todo', 'in_progress', 'completed'] &&
+             data.importance in ['low', 'medium', 'high'] &&
+             (data.get('deadline', null) == null || data.deadline is timestamp) &&
+             data.createdAt == request.time &&
+             data.creatorId == request.auth.uid;
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidTask(incoming());
+      allow update: if isSignedIn() && (
+        // Validation check
+        (
+          incoming().keys().hasAll(['title', 'status', 'importance', 'createdAt', 'creatorId']) &&
+          incoming().title is string && incoming().title.size() <= 200 &&
+          incoming().status in ['todo', 'in_progress', 'completed'] &&
+          incoming().importance in ['low', 'medium', 'high'] &&
+          incoming().creatorId == existing().creatorId &&
+          incoming().createdAt == existing().createdAt
+        ) && (
+          // Action: Toggle Status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status']) ||
+          // Action: Edit Task
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'importance', 'deadline'])
+        )
+      );
+      allow delete: if isSignedIn();
+    }
+
+    // --- Calendar Event Validation ---
+    function isValidCalendarEvent(data) {
+      return data.keys().hasAll(['title', 'start', 'end', 'createdAt']) &&
+             data.keys().size() <= 6 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.start is timestamp &&
+             data.end is timestamp &&
+             (data.get('description', '') == '' || (data.description is string && data.description.size() <= 2000)) &&
+             (data.get('location', '') == '' || (data.location is string && data.location.size() <= 500)) &&
+             data.createdAt == request.time;
+    }
+
+    match /calendar/{eventId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidCalendarEvent(incoming());
+      allow update: if isSignedIn() && isValidCalendarEvent(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'start', 'end', 'location'])
+      );
+      allow delete: if isSignedIn();
+    }
+
+    // --- Chat Message Validation ---
+    function isValidMessage(data) {
+      return data.keys().hasAll(['text', 'senderId', 'senderName', 'createdAt']) &&
+             data.keys().size() == 4 &&
+             data.text is string && data.text.size() <= 5000 &&
+             data.senderId == request.auth.uid &&
+             data.senderName is string && data.senderName.size() <= 100 &&
+             data.createdAt == request.time;
+    }
+
+    match /messages/{messageId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidMessage(incoming());
+      // Messages are immutable in this app's logic
+      allow update, delete: if false;
+    }
+
+    // --- Connection Test ---
+    match /system/connection {
+      allow get: if true;
+    }
+  }
+}

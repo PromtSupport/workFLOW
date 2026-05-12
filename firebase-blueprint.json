@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "Account": {
+      "title": "Account",
+      "description": "Stored credentials for various services.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Service name" },
+        "login": { "type": "string", "description": "Username or email" },
+        "password": { "type": "string", "description": "Hashed or encrypted password" },
+        "serviceUrl": { "type": "string", "description": "URL of the service" },
+        "notes": { "type": "string", "description": "Additional notes" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "login", "password", "createdAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A task or to-do item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "completed"] },
+        "importance": { "type": "string", "enum": ["low", "medium", "high"] },
+        "deadline": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" }
+      },
+      "required": ["title", "status", "importance", "createdAt", "creatorId"]
+    },
+    "CalendarEvent": {
+      "title": "Calendar Event",
+      "description": "A scheduled event.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "start": { "type": "string", "format": "date-time" },
+        "end": { "type": "string", "format": "date-time" },
+        "location": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "start", "end", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "A message in the group chat.",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["text", "senderId", "senderName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "accounts": {
+      "schema": "Account",
+      "description": "Collection of shared service credentials."
+    },
+    "tasks": {
+      "schema": "Task",
+      "description": "Collection of team tasks."
+    },
+    "calendar": {
+      "schema": "CalendarEvent",
+      "description": "Collection of shared calendar events."
+    },
+    "messages": {
+      "schema": "ChatMessage",
+      "description": "Collection of chat messages."
+    }
+  }
+}
